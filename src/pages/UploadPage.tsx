@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { UploadCloud, FileArchive, Play, Terminal, CheckCircle2, Sparkles } from 'lucide-react';
+import {
+  UploadCloud,
+  FileArchive,
+  Play,
+  Terminal,
+  CheckCircle2,
+  Sparkles,
+  AlertCircle,
+} from 'lucide-react';
 import { Finding, NavPage, ScanRecord } from '../types';
 import { generateSimulatedFindingsForApp } from '../data/mockData';
 
@@ -14,14 +22,31 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
   const [versionName, setVersionName] = useState('5.2.0');
   const [selectedFileName, setSelectedFileName] = useState('novabank-v5.2.0-release.apk');
   const [fileSizeMb, setFileSizeMb] = useState(38.4);
+  const [validationError, setValidationError] = useState('');
 
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'scanning' | 'done'>('idle');
   const [progress, setProgress] = useState(0);
   const [logs, setLogs] = useState<string[]>([]);
 
+  const validateFileMeta = (fileName: string, sizeBytes?: number): boolean => {
+    setValidationError('');
+    if (!fileName.trim().toLowerCase().endsWith('.apk')) {
+      setValidationError('Invalid file format: please select a valid Android package (.apk).');
+      return false;
+    }
+    if (typeof sizeBytes === 'number' && sizeBytes > 250 * 1024 * 1024) {
+      setValidationError('File exceeds simulated prototype limit (250 MB max).');
+      return false;
+    }
+    return true;
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!validateFileMeta(file.name, file.size)) {
+      return;
+    }
     setSelectedFileName(file.name);
     const computedMb = Number((file.size / (1024 * 1024)).toFixed(1));
     setFileSizeMb(computedMb > 0 ? computedMb : 24.6);
@@ -32,6 +57,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
   };
 
   const useSampleApk = () => {
+    setValidationError('');
     setAppName('AeroPay FinTech');
     setPackageName('io.aeropay.wallet');
     setVersionName('2.8.4');
@@ -44,6 +70,12 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
 
   const startSimulatedPipeline = () => {
     if (phase === 'uploading' || phase === 'scanning') return;
+    if (!validateFileMeta(selectedFileName)) return;
+    if (!appName.trim() || !packageName.trim()) {
+      setValidationError('Please provide both App Name and Package Name before starting scan.');
+      return;
+    }
+
     setPhase('uploading');
     setProgress(15);
     setLogs([`[UPLOAD] Receiving ${selectedFileName} (${fileSizeMb} MB) into isolated sandbox...`]);
@@ -126,17 +158,24 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
               Click to choose an .apk file or drag & drop
             </span>
             <span className="text-xs text-slate-400 mt-1">
-              Simulated client-side analysis — no file is uploaded to an external server
+              Accepts .apk packages • Simulated client-side mock upload flow
             </span>
             <input type="file" accept=".apk" onChange={handleFileChange} className="hidden" />
           </label>
+
+          {validationError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{validationError}</span>
+            </div>
+          )}
 
           <div className="p-3.5 rounded-xl bg-[#070B14] border border-slate-800 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <FileArchive className="w-5 h-5 text-cyan-400 shrink-0" />
               <div className="min-w-0">
                 <div className="text-xs font-mono text-white truncate">{selectedFileName}</div>
-                <div className="text-[11px] text-slate-400">Size: {fileSizeMb} MB</div>
+                <div className="text-[11px] text-slate-400">Size: {fileSizeMb} MB • Validated APK</div>
               </div>
             </div>
             <span className="text-[11px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
@@ -186,7 +225,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
               ? 'Uploading APK...'
               : phase === 'scanning'
               ? 'Running Static Scan...'
-              : 'Start Security Scan'}
+              : 'Start Scan'}
           </button>
         </div>
 
@@ -195,7 +234,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-white text-base flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-cyan-400" />
-                Pipeline Status & Live Console
+                Upload Progress & Live Scan Console
               </h2>
               <span className="text-xs font-mono text-cyan-300">{progress}%</span>
             </div>
@@ -210,7 +249,7 @@ export const UploadPage: React.FC<UploadPageProps> = ({ onScanComplete, onNaviga
             <div className="rounded-xl bg-[#050811] border border-slate-800 p-4 h-64 overflow-y-auto font-mono text-xs space-y-2">
               {logs.length === 0 ? (
                 <div className="text-slate-500">
-                  Waiting to start scan. Click &ldquo;Start Security Scan&rdquo; to simulate upload and
+                  Waiting to start scan. Click &ldquo;Start Scan&rdquo; to run simulated upload and
                   analysis stages.
                 </div>
               ) : (
