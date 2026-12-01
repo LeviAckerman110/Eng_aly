@@ -1,4 +1,4 @@
-import { Finding, ScanRecord } from '../types';
+import { Finding, ScanRecord, Severity } from '../types';
 
 export const INITIAL_SCANS: ScanRecord[] = [
   {
